@@ -6,10 +6,77 @@ import Link from "next/link";
 import { Product, fetchProducts, defaultProducts } from "@/lib/products-db";
 import { formatPrice, formatPriceShort } from "@/lib/format";
 import { openWhatsApp } from "@/lib/whatsapp";
-
-type Collection = "wedding" | "accessories";
+import { CartLink } from "@/components/cart-link";
+import { ProductPurchaseActions } from "@/components/product-purchase-actions";
+import {
+  Category,
+  defaultCategories,
+  fetchCategories,
+  getCategoryForProduct,
+  getCategoryLabel,
+  resolveProductCategoryId,
+} from "@/lib/categories-db";
 
 const PER_PAGE = 4;
+
+const CATEGORY_HERO: Record<
+  string,
+  { heroImage: string; heroAlt: string; tagline: string; focalProductId?: string }
+> = {
+  beads: {
+    heroImage: "/royal_coral.png",
+    heroAlt: "Royal coral bead strands",
+    tagline: "Genuine Benin coral and onyx strands, strung by hand.",
+    focalProductId: "royal-coral",
+  },
+  staff: {
+    heroImage: "/hero_walking_stick.png",
+    heroAlt: "Hand-carved walking staff",
+    tagline: "Every staff cut to your height. Carved in Iroko and iron.",
+    focalProductId: "sovereign-eagle",
+  },
+  cap: {
+    heroImage: "/royal_fila.png",
+    heroAlt: "Royal Aso-Oke fila cap",
+    tagline: "Custom-fitted fila caps woven to match your beads.",
+    focalProductId: "royal-fila",
+  },
+  bag: {
+    heroImage: "/beaded_groom_purse.png",
+    heroAlt: "Beaded leather wedding purse",
+    tagline: "Hand-sewn coral trims on premium leather.",
+    focalProductId: "beaded-clutch",
+  },
+  shoe: {
+    heroImage: "/hero_walking_stick.png",
+    heroAlt: "Traditional footwear",
+    tagline: "Premium traditional footwear for ceremony and celebration.",
+  },
+  watch: {
+    heroImage: "/oyink_chrono.png",
+    heroAlt: "Oyink luxury watch",
+    tagline: "Precision timepieces for the modern chieftain.",
+    focalProductId: "oyink-chrono",
+  },
+  chain: {
+    heroImage: "/gold_cuban_chain.png",
+    heroAlt: "Gold Cuban link chain",
+    tagline: "Heavy gold chains that drape perfectly over traditional collars.",
+    focalProductId: "gold-cuban-chain",
+  },
+  earrings: {
+    heroImage: "/onyx_gold_studs.png",
+    heroAlt: "Onyx gold stud earrings",
+    tagline: "Subtle prestige details for the modern groom.",
+    focalProductId: "onyx-gold-studs",
+  },
+  ring: {
+    heroImage: "/luxury_watch_ring.png",
+    heroAlt: "Oyink luxury watch-ring",
+    tagline: "Bold statement rings and watch-rings.",
+    focalProductId: "imperial-watch-ring",
+  },
+};
 
 const NAV_LINKS = [
   { label: "Shop", href: "/" },
@@ -17,41 +84,6 @@ const NAV_LINKS = [
   { label: "Philosophy", href: "#philosophy" },
   { label: "Bespoke", href: "#bespoke" },
 ];
-
-const COLLECTION_META: Record<
-  Collection,
-  {
-    label: string;
-    subtitle: string;
-    roman: string;
-    heroImage: string;
-    heroAlt: string;
-    focalProductId: string;
-    tagline: string;
-    whatsappIntro: string;
-  }
-> = {
-  wedding: {
-    label: "Traditional Wedding",
-    subtitle: "Hand-Carved Staffs · Coral Beads · Royal Fila",
-    roman: "Collection I",
-    heroImage: "/hero_walking_stick.png",
-    heroAlt: "Groom with hand-carved walking staff and coral beads",
-    focalProductId: "sovereign-eagle",
-    tagline: "Every staff cut to your height. Every bead strung by hand.",
-    whatsappIntro: "Hello MaleTrad, I am browsing your wedding collection and would like to enquire.",
-  },
-  accessories: {
-    label: "Oyink Luxury Jewelry",
-    subtitle: "Watches · Chains · Statement Rings",
-    roman: "Collection II",
-    heroImage: "/hero_bead_jewelry.png",
-    heroAlt: "Luxury gold watch and Cuban link chain on traditional attire",
-    focalProductId: "oyink-chrono",
-    tagline: "Precision timepieces and gold chains for the modern chieftain.",
-    whatsappIntro: "Hello Oyink Jewelry, I am browsing your accessories collection and would like to enquire.",
-  },
-};
 
 const PHILOSOPHY_PILLARS = [
   {
@@ -67,7 +99,7 @@ const PHILOSOPHY_PILLARS = [
   {
     num: "03",
     title: "Direct & Personal",
-    body: "No cart. No checkout. Speak to us on WhatsApp and we guide you from selection to delivery — Lagos to London.",
+    body: "Pay online with Paystack or speak to us on WhatsApp — we guide you from selection to delivery, Lagos to London.",
   },
 ];
 
@@ -123,19 +155,10 @@ function IconArrowDown() {
 
 /* ─── Sticky header ─── */
 
-function ShowcaseHeader({
-  collection,
-  onMenuClose,
-}: {
-  collection: Collection;
-  onMenuClose?: () => void;
-}) {
+function ShowcaseHeader({ category }: { category: Category }) {
   const [open, setOpen] = useState(false);
 
-  const close = () => {
-    setOpen(false);
-    onMenuClose?.();
-  };
+  const close = () => setOpen(false);
 
   return (
     <header className="fixed top-0 left-0 w-full z-40 glass-panel-sand border-b border-[rgba(24,24,27,0.08)]">
@@ -178,14 +201,22 @@ function ShowcaseHeader({
           MALETRAD
         </Link>
 
-        <button
-          type="button"
-          onClick={() => openWhatsApp(COLLECTION_META[collection].whatsappIntro, collection)}
-          className="flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-white text-[10px] sm:text-xs font-semibold uppercase tracking-[0.12em] px-3 sm:px-5 py-2.5 transition-colors"
-        >
-          <IconWhatsApp />
-          <span className="hidden sm:inline">Enquire</span>
-        </button>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <CartLink />
+          <button
+            type="button"
+            onClick={() =>
+              openWhatsApp(
+                `Hello, I am browsing your ${category.label} collection and would like to enquire.`,
+                category.whatsappLine
+              )
+            }
+            className="flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-white text-[10px] sm:text-xs font-semibold uppercase tracking-[0.12em] px-3 sm:px-5 py-2.5 transition-colors"
+          >
+            <IconWhatsApp />
+            <span className="hidden sm:inline">Enquire</span>
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -216,7 +247,10 @@ function ShowcaseHeader({
           <button
             type="button"
             onClick={() => {
-              openWhatsApp(COLLECTION_META[collection].whatsappIntro, collection);
+              openWhatsApp(
+                `Hello, I am browsing your ${category.label} collection and would like to enquire.`,
+                category.whatsappLine
+              );
               close();
             }}
             className="mt-4 flex items-center justify-center gap-2 py-3.5 bg-zinc-900 text-white text-xs font-semibold uppercase tracking-[0.14em]"
@@ -266,14 +300,16 @@ function EditorialMarquee() {
 
 function GalleryProductCard({
   product,
+  categories,
   index,
   onSelect,
 }: {
   product: Product;
+  categories: Category[];
   index: number;
   onSelect: (p: Product) => void;
 }) {
-  const categoryLabel = product.collection === "wedding" ? "Wedding" : "Oyink";
+  const categoryLabel = getCategoryLabel(categories, resolveProductCategoryId(product));
 
   return (
     <button
@@ -318,9 +354,11 @@ function GalleryProductCard({
 
 function ProductDetailModal({
   product,
+  categories,
   onClose,
 }: {
   product: Product;
+  categories: Category[];
   onClose: () => void;
 }) {
   const [imageIdx, setImageIdx] = useState(0);
@@ -359,6 +397,8 @@ function ProductDetailModal({
   if (product.length) specs.push({ label: "Length", value: product.length });
   if (product.weight) specs.push({ label: "Weight", value: product.weight });
   if (product.collar) specs.push({ label: "Accents", value: product.collar });
+
+  const productCategory = getCategoryForProduct(categories, product);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#FAF8F5] flex flex-col animate-fadeIn">
@@ -456,7 +496,7 @@ function ProductDetailModal({
             {/* Details */}
             <div className="flex flex-col">
               <p className="text-[10px] uppercase tracking-[0.22em] text-zinc-400 font-medium mb-3">
-                {product.collection === "wedding" ? "Traditional Wedding" : "Oyink Jewelry"}
+                {productCategory.label}
               </p>
               <h2 className="font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-medium text-zinc-900 leading-[1.1] mb-4">
                 {product.name}
@@ -495,29 +535,23 @@ function ProductDetailModal({
                 </ul>
               )}
 
-              <button
-                type="button"
-                onClick={() => openWhatsApp(product.customMsg, product.collection)}
-                className="hidden lg:flex items-center justify-center gap-3 w-full py-4 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold uppercase tracking-[0.16em] transition-colors mt-auto"
-              >
-                <IconWhatsApp className="w-5 h-5" />
-                Order on WhatsApp
-              </button>
+              <div className="hidden lg:block">
+                <ProductPurchaseActions
+                  product={product}
+                  onWhatsApp={() => openWhatsApp(product.customMsg, productCategory.whatsappLine)}
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Mobile sticky CTA */}
       <div className="lg:hidden sticky bottom-0 border-t border-[rgba(24,24,27,0.08)] bg-[#FAF8F5]/95 backdrop-blur px-4 py-4 safe-bottom">
-        <button
-          type="button"
-          onClick={() => openWhatsApp(product.customMsg, product.collection)}
-          className="flex items-center justify-center gap-2 w-full py-4 bg-zinc-900 text-white text-xs font-semibold uppercase tracking-[0.14em]"
-        >
-          <IconWhatsApp />
-          Order — {formatPriceShort(product.price)}
-        </button>
+        <ProductPurchaseActions
+          product={product}
+          onWhatsApp={() => openWhatsApp(product.customMsg, productCategory.whatsappLine)}
+          onClose={onClose}
+        />
       </div>
     </div>
   );
@@ -526,7 +560,8 @@ function ProductDetailModal({
 /* ─── Main page ─── */
 
 export default function ShowcasePage() {
-  const [collection, setCollection] = useState<Collection>("wedding");
+  const [activeCategoryId, setActiveCategoryId] = useState("beads");
+  const [categories, setCategories] = useState<Category[]>(defaultCategories);
   const [selected, setSelected] = useState<Product | null>(null);
   const [products, setProducts] = useState<Product[]>(defaultProducts);
   const [page, setPage] = useState(1);
@@ -535,33 +570,43 @@ export default function ShowcasePage() {
   const [bespokeNotes, setBespokeNotes] = useState("");
 
   useEffect(() => {
-    fetchProducts().then(setProducts).catch(console.error);
+    Promise.all([fetchProducts(), fetchCategories()])
+      .then(([loadedProducts, loadedCategories]) => {
+        setProducts(loadedProducts);
+        setCategories(loadedCategories);
+      })
+      .catch(console.error);
   }, []);
 
   useEffect(() => {
     setPage(1);
-  }, [collection]);
+  }, [activeCategoryId]);
 
-  const meta = COLLECTION_META[collection];
-  const filtered = products.filter((p) => p.collection === collection);
+  const activeCategory =
+    categories.find((c) => c.id === activeCategoryId) ?? categories[0];
+  const hero = CATEGORY_HERO[activeCategoryId] ?? CATEGORY_HERO.beads;
+
+  const filtered = products.filter(
+    (p) => resolveProductCategoryId(p) === activeCategoryId
+  );
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const visible = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const focalProduct =
-    filtered.find((p) => p.id === meta.focalProductId) ?? filtered[0] ?? null;
+    filtered.find((p) => p.id === hero.focalProductId) ?? filtered[0] ?? null;
 
   function submitBespoke(e: React.FormEvent) {
     e.preventDefault();
     if (!bespokeName.trim()) return;
     openWhatsApp(
-      `Hello, my name is ${bespokeName.trim()}. I would like a bespoke ${collection === "wedding" ? "wedding" : "jewelry"} order.\n\nDetails: ${bespokeNotes.trim() || "Please contact me to discuss."}`,
-      collection
+      `Hello, my name is ${bespokeName.trim()}. I would like a bespoke ${activeCategory.label} order.\n\nDetails: ${bespokeNotes.trim() || "Please contact me to discuss."}`,
+      activeCategory.whatsappLine
     );
   }
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-zinc-900 pb-24 lg:pb-0">
-      <ShowcaseHeader collection={collection} />
+      <ShowcaseHeader category={activeCategory} />
 
       <main className="pt-14 sm:pt-16">
         <EditorialMarquee />
@@ -574,7 +619,7 @@ export default function ShowcasePage() {
               <div className="lg:col-span-5 order-2 lg:order-1 space-y-6 sm:space-y-8">
                 <div>
                   <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.24em] text-zinc-400 mb-4">
-                    {meta.roman} · Editorial Gallery
+                    {activeCategory.label} · Editorial Gallery
                   </p>
                   <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.5rem] font-medium leading-[1.08] text-zinc-900">
                     Walk with Pride.
@@ -584,43 +629,26 @@ export default function ShowcasePage() {
                 </div>
 
                 <p className="text-sm sm:text-base text-zinc-600 leading-relaxed max-w-md">
-                  {meta.tagline} Browse curated pieces from our{" "}
-                  <span className="text-zinc-900 font-medium">{meta.label}</span> collection.
+                  {hero.tagline} Browse curated pieces from our{" "}
+                  <span className="text-zinc-900 font-medium">{activeCategory.label}</span> category.
                 </p>
 
-                {/* Collection toggle */}
-                <div className="flex flex-col sm:flex-row gap-0 border border-[rgba(24,24,27,0.12)]">
-                  {(["wedding", "accessories"] as const).map((cat) => {
-                    const m = COLLECTION_META[cat];
-                    const active = collection === cat;
+                {/* Category toggle */}
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((cat) => {
+                    const active = activeCategoryId === cat.id;
                     return (
                       <button
-                        key={cat}
+                        key={cat.id}
                         type="button"
-                        onClick={() => setCollection(cat)}
-                        className={`flex-1 text-left px-5 py-4 sm:py-5 transition-colors ${
+                        onClick={() => setActiveCategoryId(cat.id)}
+                        className={`px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.12em] border transition-colors ${
                           active
-                            ? "bg-zinc-900 text-white"
-                            : "bg-white hover:bg-[#F3EFE0] text-zinc-700"
+                            ? "bg-zinc-900 text-white border-zinc-900"
+                            : "bg-white hover:bg-[#F3EFE0] text-zinc-700 border-[rgba(24,24,27,0.12)]"
                         }`}
                       >
-                        <span
-                          className={`block text-[9px] uppercase tracking-[0.2em] mb-1 ${
-                            active ? "text-[#EADBC8]" : "text-zinc-400"
-                          }`}
-                        >
-                          {m.roman}
-                        </span>
-                        <span className="block font-serif text-lg sm:text-xl font-medium">
-                          {cat === "wedding" ? "Wedding" : "Accessories"}
-                        </span>
-                        <span
-                          className={`block text-[10px] mt-1 tracking-wide ${
-                            active ? "text-zinc-400" : "text-zinc-500"
-                          }`}
-                        >
-                          {m.subtitle}
-                        </span>
+                        {cat.label}
                       </button>
                     );
                   })}
@@ -641,8 +669,8 @@ export default function ShowcasePage() {
                   <div className="absolute -inset-3 sm:-inset-4 border border-[#EADBC8] pointer-events-none" />
                   <div className="relative aspect-[4/5] sm:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#F3EFE0]">
                     <Image
-                      src={focalProduct?.imageUrls[0] ?? meta.heroImage}
-                      alt={focalProduct?.name ?? meta.heroAlt}
+                      src={focalProduct?.imageUrls[0] ?? hero.heroImage}
+                      alt={focalProduct?.name ?? hero.heroAlt}
                       fill
                       sizes="(max-width: 1024px) 100vw, 55vw"
                       className="object-cover"
@@ -675,7 +703,7 @@ export default function ShowcasePage() {
                   {/* Secondary hero bleed */}
                   <div className="hidden sm:block absolute -bottom-6 -left-6 w-32 h-40 overflow-hidden border border-[rgba(24,24,27,0.1)] opacity-60">
                     <Image
-                      src={meta.heroImage}
+                      src={hero.heroImage}
                       alt=""
                       fill
                       sizes="128px"
@@ -693,22 +721,23 @@ export default function ShowcasePage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-xl">
               <p className="text-[10px] uppercase tracking-[0.24em] text-[#EADBC8] mb-3">
-                {collection === "wedding" ? "Wedding Season 2026" : "Oyink Signature Line"}
+                {activeCategory.label}
               </p>
               <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-medium leading-tight mb-3">
-                {collection === "wedding"
-                  ? "Every staff carved to your exact height."
-                  : "Gold that sits perfectly over your Agbada collar."}
+                {hero.tagline}
               </h2>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                {collection === "wedding"
-                  ? "Free custom sizing on all Iroko and iron staffs. Hand-strung coral beads with 14k gold dividers. Delivered across Lagos, Abuja, and the UK."
-                  : "18k gold-plated steel watches and Cuban chains — built for traditional collars and modern chieftain style."}
+                Custom sizing, hand-finished details, and WhatsApp orders — Lagos to London.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => openWhatsApp(meta.whatsappIntro, collection)}
+              onClick={() =>
+                openWhatsApp(
+                  `Hello, I am browsing your ${activeCategory.label} collection and would like to enquire.`,
+                  activeCategory.whatsappLine
+                )
+              }
               className="shrink-0 self-start md:self-center px-8 py-4 bg-[#EADBC8] text-zinc-900 text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[#F3EFE0] transition-colors"
             >
               Start Enquiry
@@ -721,12 +750,12 @@ export default function ShowcasePage() {
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10 sm:mb-14">
             <div>
               <p className="text-[10px] uppercase tracking-[0.24em] text-zinc-400 mb-2">
-                {meta.roman}
+                Category
               </p>
               <h2 className="font-serif text-3xl sm:text-4xl font-medium text-zinc-900">
-                {meta.label}
+                {activeCategory.label}
               </h2>
-              <p className="text-sm text-zinc-500 mt-2">{meta.subtitle}</p>
+              <p className="text-sm text-zinc-500 mt-2">{hero.tagline}</p>
             </div>
             <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-400">
               {filtered.length} Curated Pieces
@@ -738,6 +767,7 @@ export default function ShowcasePage() {
               <GalleryProductCard
                 key={product.id}
                 product={product}
+                categories={categories}
                 index={(page - 1) * PER_PAGE + i}
                 onSelect={setSelected}
               />
@@ -867,8 +897,8 @@ export default function ShowcasePage() {
                 type="button"
                 onClick={() =>
                   openWhatsApp(
-                    `Hello, I am interested in a bespoke ${collection === "wedding" ? "wedding" : "jewelry"} commission.`,
-                    collection
+                    `Hello, I am interested in a bespoke ${activeCategory.label} commission.`,
+                    activeCategory.whatsappLine
                   )
                 }
                 className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-900 border-b border-zinc-900 pb-0.5 hover:text-zinc-600 hover:border-zinc-600 transition-colors"
@@ -887,7 +917,7 @@ export default function ShowcasePage() {
                   Commission Request
                 </p>
                 <p className="font-serif text-xl text-zinc-900">
-                  {collection === "wedding" ? "Wedding Bespoke" : "Jewelry Bespoke"}
+                  {activeCategory.label} Bespoke
                 </p>
               </div>
 
@@ -1010,24 +1040,17 @@ export default function ShowcasePage() {
                   Collections
                 </p>
                 <ul className="space-y-2 text-zinc-600">
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setCollection("wedding")}
-                      className="hover:text-zinc-900 transition-colors text-left"
-                    >
-                      Wedding Items
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setCollection("accessories")}
-                      className="hover:text-zinc-900 transition-colors text-left"
-                    >
-                      Oyink Jewelry
-                    </button>
-                  </li>
+                  {categories.slice(0, 6).map((cat) => (
+                    <li key={cat.id}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveCategoryId(cat.id)}
+                        className="hover:text-zinc-900 transition-colors text-left"
+                      >
+                        {cat.label}
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div>
@@ -1038,7 +1061,7 @@ export default function ShowcasePage() {
                   <li>
                     <button
                       type="button"
-                      onClick={() => openWhatsApp("Hello MaleTrad!", "wedding")}
+                      onClick={() => openWhatsApp("Hello MaleTrad!", "maletrad")}
                       className="hover:text-zinc-900 transition-colors text-left"
                     >
                       Wedding WhatsApp
@@ -1047,7 +1070,7 @@ export default function ShowcasePage() {
                   <li>
                     <button
                       type="button"
-                      onClick={() => openWhatsApp("Hello Oyink Jewelry!", "accessories")}
+                      onClick={() => openWhatsApp("Hello Oyink Jewelry!", "oyink")}
                       className="hover:text-zinc-900 transition-colors text-left"
                     >
                       Jewelry WhatsApp
@@ -1075,7 +1098,12 @@ export default function ShowcasePage() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => openWhatsApp(meta.whatsappIntro, collection)}
+            onClick={() =>
+              openWhatsApp(
+                `Hello, I am browsing your ${activeCategory.label} collection and would like to enquire.`,
+                activeCategory.whatsappLine
+              )
+            }
             className="flex-1 flex items-center justify-center gap-2 py-3 bg-zinc-900 text-white text-[10px] font-semibold uppercase tracking-[0.12em]"
           >
             <IconWhatsApp />
@@ -1091,7 +1119,11 @@ export default function ShowcasePage() {
       </div>
 
       {selected && (
-        <ProductDetailModal product={selected} onClose={() => setSelected(null)} />
+        <ProductDetailModal
+          product={selected}
+          categories={categories}
+          onClose={() => setSelected(null)}
+        />
       )}
     </div>
   );

@@ -14,6 +14,8 @@ import {
   type WhatsAppLine,
 } from "@/lib/categories-db";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { CartLink } from "@/components/cart-link";
+import { ProductPurchaseActions } from "@/components/product-purchase-actions";
 
 type Filter = "all" | string;
 
@@ -201,14 +203,7 @@ function HomeHeader({ onShopClick }: { onShopClick?: () => void }) {
           MALETRAD
         </Link>
 
-        <a
-          href="#store-catalog"
-          onClick={onShopClick}
-          className="flex items-center gap-2 p-2 -mr-2 text-zinc-600 hover:text-zinc-900 transition-colors"
-          aria-label="View catalog"
-        >
-          <IconCart />
-        </a>
+        <CartLink />
       </div>
 
       {open && (
@@ -524,28 +519,23 @@ function ProductDetailModal({
                 </ul>
               )}
 
-              <button
-                type="button"
-                onClick={() => handleInquiry(product.customMsg, productCategory.whatsappLine)}
-                className="hidden lg:flex items-center justify-center gap-3 w-full py-4 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold uppercase tracking-[0.16em] transition-colors mt-auto"
-              >
-                <IconWhatsApp className="w-5 h-5" />
-                Order on WhatsApp
-              </button>
+              <div className="hidden lg:block">
+                <ProductPurchaseActions
+                  product={product}
+                  onWhatsApp={() => handleInquiry(product.customMsg, productCategory.whatsappLine)}
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
 
       <div className="lg:hidden sticky bottom-0 border-t border-[rgba(24,24,27,0.08)] bg-[#FAF8F5]/95 backdrop-blur px-4 py-4 safe-bottom">
-        <button
-          type="button"
-          onClick={() => handleInquiry(product.customMsg, productCategory.whatsappLine)}
-          className="flex items-center justify-center gap-2 w-full py-4 bg-zinc-900 text-white text-xs font-semibold uppercase tracking-[0.14em]"
-        >
-          <IconWhatsApp />
-          Order — {formatPriceShort(product.price)}
-        </button>
+        <ProductPurchaseActions
+          product={product}
+          onWhatsApp={() => handleInquiry(product.customMsg, productCategory.whatsappLine)}
+          onClose={onClose}
+        />
       </div>
     </div>
   );
@@ -597,7 +587,9 @@ export default function Home() {
     if (!bespokeName.trim()) return;
 
     const cat =
-      categories.find((c) => c.id === bespokeCategoryId) ?? categories[0];
+      bespokeCategoryId === "custom"
+        ? { label: "Full custom wedding set", whatsappLine: "maletrad" as WhatsAppLine }
+        : categories.find((c) => c.id === bespokeCategoryId) ?? categories[0];
 
     handleInquiry(
       `Hello, my name is ${bespokeName.trim()}. I would like a bespoke ${cat.label} order.\n\nDetails: ${bespokeNotes.trim() || "Please contact me to discuss."}`,
@@ -754,7 +746,7 @@ export default function Home() {
                   onClick={() =>
                     handleInquiry(
                       "Hello MaleTrad, I am interested in The Coronation Collection with free sizing and engravings.",
-                      "wedding"
+                      "maletrad"
                     )
                   }
                   className="mt-6 w-full sm:w-auto px-10 py-4 bg-[#EADBC8] text-zinc-900 text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[#F3EFE0] transition-colors"
@@ -787,23 +779,30 @@ export default function Home() {
           </div>
 
           {/* Filters */}
-          <div className="flex gap-0 border border-[rgba(24,24,27,0.12)] mb-10 sm:mb-14 w-full sm:w-auto">
-            {([
-              ["all", "All"],
-              ["wedding", "Wedding"],
-              ["accessories", "Oyink Jewelry"],
-            ] as const).map(([key, label]) => (
+          <div className="flex gap-0 border border-[rgba(24,24,27,0.12)] mb-10 sm:mb-14 w-full overflow-x-auto scrollbar-hide">
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className={`shrink-0 px-5 sm:px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors border-r border-[rgba(24,24,27,0.12)] ${
+                filter === "all"
+                  ? "bg-zinc-900 text-white"
+                  : "bg-white hover:bg-[#F3EFE0] text-zinc-600"
+              }`}
+            >
+              All
+            </button>
+            {categories.map((cat) => (
               <button
-                key={key}
+                key={cat.id}
                 type="button"
-                onClick={() => setFilter(key)}
-                className={`flex-1 sm:flex-none px-5 sm:px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors border-r last:border-r-0 border-[rgba(24,24,27,0.12)] ${
-                  filter === key
+                onClick={() => setFilter(cat.id)}
+                className={`shrink-0 px-5 sm:px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors border-r last:border-r-0 border-[rgba(24,24,27,0.12)] ${
+                  filter === cat.id
                     ? "bg-zinc-900 text-white"
                     : "bg-white hover:bg-[#F3EFE0] text-zinc-600"
                 }`}
               >
-                {label}
+                {cat.label}
               </button>
             ))}
           </div>
@@ -813,6 +812,7 @@ export default function Home() {
               <CatalogProductCard
                 key={product.id}
                 product={product}
+                categories={categories}
                 index={(page - 1) * productsPerPage + i}
                 onSelect={setSelected}
               />
@@ -943,7 +943,7 @@ export default function Home() {
                   onClick={() =>
                     handleInquiry(
                       "Hello, I am interested in a bespoke commission from the MaleTrad Custom Workshop.",
-                      "wedding"
+                      "maletrad"
                     )
                   }
                   className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#EADBC8] border-b border-[#EADBC8] pb-0.5 hover:text-white hover:border-white transition-colors"
@@ -983,22 +983,23 @@ export default function Home() {
 
                 <div>
                   <label
-                    htmlFor="bespoke-type"
+                    htmlFor="bespoke-category"
                     className="block text-[10px] uppercase tracking-[0.18em] text-zinc-500 mb-2"
                   >
-                    Commission Type
+                    Item Category
                   </label>
                   <select
-                    id="bespoke-type"
-                    value={bespokeType}
-                    onChange={(e) =>
-                      setBespokeType(e.target.value as "wedding" | "accessories" | "both")
-                    }
+                    id="bespoke-category"
+                    value={bespokeCategoryId}
+                    onChange={(e) => setBespokeCategoryId(e.target.value)}
                     className="w-full border border-white/15 bg-zinc-900/60 px-4 py-3.5 text-base text-white focus:outline-none focus:border-[#EADBC8] transition-colors"
                   >
-                    <option value="wedding">Wedding Items (beads, staff, cap)</option>
-                    <option value="accessories">Oyink Jewelry (watch, chain)</option>
-                    <option value="both">Full Wedding + Jewelry Set</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
+                    <option value="custom">Full custom wedding set</option>
                   </select>
                 </div>
 
@@ -1130,24 +1131,17 @@ export default function Home() {
                   Collections
                 </p>
                 <ul className="space-y-2 text-zinc-600">
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => scrollToCatalog("wedding")}
-                      className="hover:text-zinc-900 transition-colors text-left"
-                    >
-                      Wedding Items
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => scrollToCatalog("accessories")}
-                      className="hover:text-zinc-900 transition-colors text-left"
-                    >
-                      Oyink Jewelry
-                    </button>
-                  </li>
+                  {categories.slice(0, 6).map((cat) => (
+                    <li key={cat.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToCatalog(cat.id)}
+                        className="hover:text-zinc-900 transition-colors text-left"
+                      >
+                        {cat.label}
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div>
@@ -1158,7 +1152,7 @@ export default function Home() {
                   <li>
                     <button
                       type="button"
-                      onClick={() => handleInquiry("Hello MaleTrad!", "wedding")}
+                      onClick={() => handleInquiry("Hello MaleTrad!", "maletrad")}
                       className="hover:text-zinc-900 transition-colors text-left"
                     >
                       Wedding WhatsApp
@@ -1167,7 +1161,7 @@ export default function Home() {
                   <li>
                     <button
                       type="button"
-                      onClick={() => handleInquiry("Hello Oyink Jewelry!", "accessories")}
+                      onClick={() => handleInquiry("Hello Oyink Jewelry!", "oyink")}
                       className="hover:text-zinc-900 transition-colors text-left"
                     >
                       Jewelry WhatsApp
@@ -1196,7 +1190,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() =>
-              handleInquiry("Hello MaleTrad, I would like to place an order.", "wedding")
+              handleInquiry("Hello MaleTrad, I would like to place an order.", "maletrad")
             }
             className="flex-1 flex items-center justify-center gap-2 py-3 bg-zinc-900 text-white text-[10px] font-semibold uppercase tracking-[0.12em]"
           >
@@ -1213,7 +1207,11 @@ export default function Home() {
       </div>
 
       {selected && (
-        <ProductDetailModal product={selected} onClose={() => setSelected(null)} />
+        <ProductDetailModal
+          product={selected}
+          categories={categories}
+          onClose={() => setSelected(null)}
+        />
       )}
     </div>
   );

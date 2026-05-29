@@ -16,11 +16,13 @@ import {
   seedDefaultCategories,
   slugifyCategoryId,
   getCategoryLabel,
+  resolveProductCategoryId,
   defaultCategories,
   type WhatsAppLine,
 } from "@/lib/categories-db";
 import { buildOrderMessage } from "@/lib/whatsapp";
 import { formatPriceShort } from "@/lib/format";
+import { fetchRecentOrders, type Order } from "@/lib/orders-db";
 
 const PHOTOS = [
   { label: "Coral Beads", path: "/royal_coral.png" },
@@ -59,6 +61,7 @@ export default function AdminPage() {
 
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryLine, setNewCategoryLine] = useState<WhatsAppLine>("maletrad");
+  const [orders, setOrders] = useState<Order[]>([]);
 
   async function loadAll() {
     setLoading(true);
@@ -70,6 +73,7 @@ export default function AdminPage() {
       ]);
       setProducts(loadedProducts);
       setCategories(loadedCategories);
+      setOrders(await fetchRecentOrders());
       if (loadedCategories.length > 0 && !loadedCategories.find((c) => c.id === categoryId)) {
         setCategoryId(loadedCategories[0].id);
       }
@@ -340,7 +344,7 @@ export default function AdminPage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-zinc-900 truncate">{p.name}</p>
                     <p className="text-xs text-zinc-500">
-                      {getCategoryLabel(categories, p.categoryId)} · {formatPriceShort(p.price)}
+                      {getCategoryLabel(categories, resolveProductCategoryId(p))} · {formatPriceShort(p.price)}
                     </p>
                   </div>
                   <button
@@ -350,6 +354,35 @@ export default function AdminPage() {
                   >
                     Remove
                   </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="bg-white border border-zinc-200 rounded-2xl p-5">
+          <h2 className="text-sm font-bold text-zinc-900 mb-1">Paystack orders</h2>
+          <p className="text-xs text-zinc-500 mb-3">Paid orders saved after successful checkout.</p>
+          {orders.length === 0 ? (
+            <p className="text-sm text-zinc-500">No paid orders yet.</p>
+          ) : (
+            <ul className="space-y-3 max-h-80 overflow-y-auto">
+              {orders.map((order) => (
+                <li key={order.id} className="border-b border-zinc-100 pb-3 last:border-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-900">{order.customerName}</p>
+                      <p className="text-xs text-zinc-500">{order.customerPhone || order.customerEmail}</p>
+                      <p className="text-xs text-zinc-400 mt-0.5 font-mono">{order.paystackReference}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-bold">₦{(order.amountKobo / 100).toLocaleString()}</p>
+                      <p className="text-[10px] uppercase tracking-wide text-emerald-700">{order.status}</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-zinc-600 mt-1">
+                    {order.items.map((i) => `${i.name} ×${i.quantity}`).join(" · ")}
+                  </p>
                 </li>
               ))}
             </ul>
